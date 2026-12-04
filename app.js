@@ -6,7 +6,7 @@ function notifyParentHeight(){
 }
 const PARAMS={
   kata:{threshold:22000000,rateExcess:.40,payerRate:.15,monthlyMain:100000,monthlyOther:50000},
-  flat:{generalRatio:.50,tb:.185,szocho:.13,szja:.15},
+  flat:{generalRatio:.45,tb:.185,szocho:.13,szja:.15},
   entrepreneur:{profitTax:.09,szja:.15,tb:.185,szocho:.13,dividendSzja:.15},
   kiva:{rate:.10,dividendSzja:.15,dividendSzocho:.13},
   hipa:{simpleBands:[[12000000,2500000],[18000000,6000000],[25000000,8500000]]},
@@ -48,7 +48,7 @@ syncRevenue();
 
 function hipaSimpleBase(revenue){for(const [limit,base] of PARAMS.hipa.simpleBands)if(revenue<=limit)return base;return null}
 function hipaSimple(revenue,rate){const b=hipaSimpleBase(revenue);return b===null?null:b*rate}
-function lowerBound(status,minWage){return status==='main'?minWage*12:0}
+function lowerBound(status,minWage){return status==='main'?Math.max(minWage,$('#qualified').checked?396000:347000)*12:0}
 function flatTax(a){
  const income=a.revenue*(1-a.expenseRatio), taxFree=a.minWage*12*.5, taxable=Math.max(0,income-taxFree);
  let contribBase=0;
@@ -56,8 +56,8 @@ function flatTax(a){
  else if(a.status==='main')contribBase=Math.max(taxable,lowerBound(a.status,a.minWage));
  else contribBase=taxable;
  const szja=taxable*PARAMS.flat.szja, tb=a.status==='retired'?0:contribBase*PARAMS.flat.tb, szocho=a.status==='retired'?0:contribBase*PARAMS.flat.szocho;
- const hipa=hipaSimple(a.revenue,a.hipaRate)??Math.max(0,(a.revenue-a.realCosts))*a.hipaRate;
- return {name:'Átalányadó',eligible:true,total:szja+tb+szocho+hipa+PARAMS.chamber,parts:{szja,tb,szocho,hipa},note:'2027-es '+Math.round(a.expenseRatio*100)+'%-os költséghányaddal becsülve.'}
+ const hipa=hipaSimple(a.revenue,a.hipaRate)??a.revenue*a.hipaRate;
+ return {name:'Átalányadó',eligible:a.revenue<=a.minWage*12*(a.expenseRatio===.90?50:10),total:szja+tb+szocho+hipa+PARAMS.chamber,parts:{szja,tb,szocho,hipa},note:'2027-es '+Math.round(a.expenseRatio*100)+'%-os költséghányaddal becsülve.'}
 }
 function kataTax(a){
  const reasons=[]; let eligible=true;
@@ -66,16 +66,17 @@ function kataTax(a){
  if(a.formerEmployer==='yes'){eligible=false;reasons.push('Jelenlegi vagy az elmúlt 24 hónapban volt munkáltató felé számlázás kizárási/kockázati ok.')}
  if(a.rental==='yes'){eligible=false;reasons.push('A megadott ingatlan-bérbeadási tevékenység miatt az ÚJ KATA nem kezelhető automatikusan választhatóként.')}
  if(concentration>=.5){eligible=false;reasons.push('Egyetlen kifizető és kapcsolt vállalkozásai elérik a teljes bevétel 50%-át.')}
- const payerTax=Math.max(0,a.payerRevenue*PARAMS.kata.payerRate-fixed);
+ const payerWithin=Math.min(a.payerRevenue,Math.max(0,PARAMS.kata.threshold-a.privateRevenue));
+ const payerTax=Math.max(0,payerWithin*PARAMS.kata.payerRate-fixed);
  const excess=Math.max(0,a.revenue-PARAMS.kata.threshold)*PARAMS.kata.rateExcess;
- const hipa=hipaSimple(a.revenue,a.hipaRate)??Math.max(0,(a.revenue-a.realCosts))*a.hipaRate;
+ const hipa=hipaSimple(a.revenue,a.hipaRate)??a.revenue*a.hipaRate;
  if(a.revenue>PARAMS.kata.threshold)reasons.push('A 22 millió Ft feletti részre 40%-os különadóval számolunk.');
  if(payerTax>0)reasons.push('A kifizetői bevétel után a fix KATA-val csökkentett 15%-os kiegészítő adó keletkezik.');
  else reasons.push('A kifizetői bevétel 15%-a nem haladja meg az éves tételes KATA összegét, ezért a becsült kiegészítő adó 0 Ft.');
  return {name:'ÚJ KATA 2027',eligible,total:fixed+payerTax+excess+hipa+PARAMS.chamber,parts:{fixed,payerTax,excess,hipa},reasons}
 }
 function entrepreneurTax(a){
- const withdrawal=a.status==='main'?a.minWage*12:0;
+ const withdrawal=lowerBound(a.status,a.minWage);
  const profitBefore=Math.max(0,a.revenue-a.realCosts-withdrawal);
  const profitTax=profitBefore*PARAMS.entrepreneur.profitTax;
  const dividendBase=Math.max(0,profitBefore-profitTax);
@@ -83,7 +84,7 @@ function entrepreneurTax(a){
  const withdrawalTb=a.status==='retired'?0:withdrawal*PARAMS.entrepreneur.tb;
  const withdrawalSzocho=a.status==='retired'?0:withdrawal*PARAMS.entrepreneur.szocho;
  const dividendSzja=dividendBase*PARAMS.entrepreneur.dividendSzja;
- const cap=Math.max(0,a.minWage*24-withdrawal);
+ const cap=Math.max(0,a.minWage*24-withdrawal-a.otherCapIncome);
  const dividendSzocho=Math.min(dividendBase,cap)*PARAMS.entrepreneur.szocho;
  const hipa=hipaSimple(a.revenue,a.hipaRate)??Math.max(0,a.revenue-a.realCosts)*a.hipaRate;
  return {name:'Vállalkozói SZJA',eligible:true,total:profitTax+withdrawalSzja+withdrawalTb+withdrawalSzocho+dividendSzja+dividendSzocho+hipa+PARAMS.chamber,parts:{profitTax,withdrawalSzja,withdrawalTb,withdrawalSzocho,dividendSzja,dividendSzocho,hipa},note:'Egyszerűsített becslés, minimum kivéttel és teljes vállalkozói osztalékalap-kivonással.'}
@@ -91,22 +92,23 @@ function entrepreneurTax(a){
 function kivaTax(a){
  if(!a.considerKft)return {name:'KIVA-s Kft.',eligible:false,total:Infinity,hidden:true};
  let salary=a.ownerSalary;
- if(!salary && a.status==='main')salary=a.minWage*12;
+ salary=Math.max(salary,lowerBound(a.status,a.minWage));
  const salaryEmployeeTax=salary*.15+(a.status==='retired'?0:salary*.185);
- const salaryKiva=salary*PARAMS.kiva.rate;
+ const payrollBase=a.status==='retired'?0:salary;
+ const salaryKiva=payrollBase*PARAMS.kiva.rate;
  const operatingProfit=Math.max(0,a.revenue-a.realCosts-salary-salaryKiva);
  const preliminaryHipaSimple=hipaSimple(a.revenue,a.hipaRate);
  const preliminaryHipaKiva=(salary*1.2)*a.hipaRate;
  const preHipa=(preliminaryHipaSimple===null?preliminaryHipaKiva:Math.min(preliminaryHipaSimple,preliminaryHipaKiva));
  const cashForOwner=Math.max(0,operatingProfit-preHipa-PARAMS.chamber);
  const dividend=Math.max(0,cashForOwner*a.profitPolicy/(1+PARAMS.kiva.rate));
- const kivaBase=salary+dividend;
+ const kivaBase=payrollBase+dividend;
  const kiva=kivaBase*PARAMS.kiva.rate;
  const hKiva=kivaBase*1.2*a.hipaRate;
  const hSimple=hipaSimple(a.revenue,a.hipaRate);
  const hipa=hSimple===null?hKiva:Math.min(hSimple,hKiva);
  const dividendSzja=dividend*PARAMS.kiva.dividendSzja;
- const szochoCap=Math.max(0,a.minWage*24-salary);
+ const szochoCap=Math.max(0,a.minWage*24-salary-a.otherCapIncome);
  const dividendSzocho=Math.min(dividend,szochoCap)*PARAMS.kiva.dividendSzocho;
  const ownerNetSalary=salary-salaryEmployeeTax;
  const ownerNetDividend=dividend-dividendSzja-dividendSzocho;
@@ -114,18 +116,37 @@ function kivaTax(a){
  const total=kiva+salaryEmployeeTax+dividendSzja+dividendSzocho+hipa+PARAMS.chamber;
  return {name:'KIVA-s Kft.',eligible:true,total,parts:{salary,kiva,hipa,dividend,dividendSzja,dividendSzocho},ownerNet:ownerNetSalary+ownerNetDividend,retained,totalValue:ownerNetSalary+ownerNetDividend+retained,hipaMethod:hSimple!==null&&hSimple<=hKiva?'egyszerűsített kisvállalkozói HIPA':'KIVA-adóalap 120%-a szerinti HIPA'}
 }
+function oldKataTax(a){
+ const eligible=a.oldKata&&a.status==='main'&&a.payerRevenue===0&&a.rental!=='yes';
+ const fixed=900000, excess=Math.max(0,a.revenue-18000000)*.4;
+ const hipa=hipaSimple(a.revenue,a.hipaRate)??a.revenue*a.hipaRate;
+ return {name:'Régi KATA (átmeneti)',eligible,total:fixed+excess+hipa+PARAMS.chamber,note:eligible?'75 000 Ft/hó, 18 milliós keret.':'Csak a 2026 végén jogosult régi KATA-alanyoknak; taxis kivétel külön vizsgálandó.'};
+}
+function taoTax(a){
+ if(!a.considerKft)return {name:'TAO-s Kft.',eligible:false,hidden:true,total:Infinity};
+ const salary=Math.max(a.ownerSalary,lowerBound(a.status,a.minWage));
+ const employer=a.status==='retired'?0:salary*.13;
+ const employee=salary*(a.status==='retired'?.15:.335);
+ const hipa=hipaSimple(a.revenue,a.hipaRate)??a.revenue*a.hipaRate;
+ const profit=a.revenue-a.realCosts-salary-employer-hipa-PARAMS.chamber;
+ const tao=Math.max(0,profit)*.09;
+ const dividend=Math.max(0,profit-tao)*a.profitPolicy;
+ const divTax=dividend*.15+Math.min(dividend,Math.max(0,a.minWage*24-salary-a.otherCapIncome))*.13;
+ const ownerNet=salary-employee+dividend-divTax,retained=profit-tao-dividend;
+ return {name:'TAO-s Kft.',eligible:true,total:employer+employee+hipa+PARAMS.chamber+tao+divTax,ownerNet,retained,totalValue:ownerNet+retained,hipaMethod:'Sávos HIPA vagy levonások nélküli általános becslés'};
+}
 function getData(){
  const revenue=val('#revenue');
  const payerRevenue=Math.min(val('#payerRevenue'),revenue);
  const privateRevenue=Math.max(0,revenue-payerRevenue);
  const largestPayer=Math.min(val('#largestPayer'),payerRevenue);
- return {revenue,privateRevenue,payerRevenue,largestPayer,status:radio('status'),formerEmployer:radio('formerEmployer'),rental:radio('rental'),expenseRatio:+$('#expenseRatio').value,realCosts:val('#realCosts'),considerKft:$('#considerKft').checked,profitPolicy:+$('#profitPolicy').value,ownerSalary:val('#ownerSalary'),minWage:val('#minWage')||374600,hipaRate:+$('#hipaRate').value}
+ return {revenue,privateRevenue,payerRevenue,largestPayer,status:radio('status'),formerEmployer:radio('formerEmployer'),rental:radio('rental'),expenseRatio:+$('#expenseRatio').value,realCosts:val('#realCosts'),considerKft:$('#considerKft').checked,profitPolicy:+$('#profitPolicy').value,ownerSalary:val('#ownerSalary'),minWage:val('#minWage')||347000,hipaRate:+$('#hipaRate').value,oldKata:$('#oldKata').checked,otherCapIncome:val('#otherCapIncome')}
 }
 function labelDifference(d){if(d<=150000)return ['Közel azonos','mid'];if(d<=500000)return ['Mérlegelendő','mid'];return ['Drágább','bad']}
 function calculate(){
  const a=getData();
  if(!a.revenue){showPanel(1);$('#revenue').focus();return}
- const items=[kataTax(a),flatTax(a),entrepreneurTax(a),kivaTax(a)].filter(x=>!x.hidden);
+ const items=[kataTax(a),oldKataTax(a),flatTax(a),entrepreneurTax(a),taoTax(a),kivaTax(a)].filter(x=>!x.hidden);
  const eligible=items.filter(x=>x.eligible&&Number.isFinite(x.total));
  const best=eligible.reduce((m,x)=>!m||x.total<m.total?x:m,null);
  const body=$('#resultsBody');body.innerHTML='';
@@ -139,8 +160,12 @@ function calculate(){
  if(kata){if(kata.eligible){reasons.push('A megadott KATA-jogosultsági ellenőrzések alapján nem találtunk automatikus kizáró okot.');reasons.push(...kata.reasons)}else{reasons.push('Az ÚJ KATA-t a megadott adatok alapján nem rangsoroljuk választhatóként.');reasons.push(...kata.reasons)}}
  if(a.revenue<=22000000)reasons.push('A 2027-re jelzett 22 millió Ft-os alanyi áfamentességi értékhatár alatt vagy; az AAM külön feltételeit ettől még ellenőrizni kell.');
  $('#reasoning').innerHTML='<h3>Miért ezt látod?</h3><ul>'+reasons.map(r=>'<li>'+r+'</li>').join('')+'</ul>';
+ items.filter(x=>x.note).forEach(x=>reasons.push(x.name+': '+x.note));
+ $('#reasoning').innerHTML='<h3>Miért ezt látod?</h3><ul>'+reasons.map(r=>'<li>'+r+'</li>').join('')+'</ul>';
  const kft=items.find(x=>x.name==='KIVA-s Kft.');
  $('#kftDetail').innerHTML=kft&&kft.eligible?'<h3>KIVA-s Kft. – plusz nézőpont</h3><p>A tulajdonoshoz becslés szerint <b>'+fmt(kft.ownerNet)+'</b> nettó pénz kerül, és <b>'+fmt(kft.retained)+'</b> marad a cégben. A kettő együtt: <b>'+fmt(kft.totalValue)+'</b>.</p><p>A HIPA-becslésnél a kedvezőbb számított módszer: <b>'+kft.hipaMethod+'</b>.</p>':'';
+ const tao=items.find(x=>x.name==='TAO-s Kft.');
+ if(tao&&tao.eligible)$('#kftDetail').innerHTML+='<h3>TAO-s Kft. – tulajdonosi nézőpont</h3><p>Nettó tulajdonosi jövedelem: '+fmt(tao.ownerNet)+'; cégben marad: '+fmt(tao.retained)+'.</p>';
  showPanel(4)
 }
 $('#calculate').addEventListener('click',calculate);$('#restart').addEventListener('click',()=>{showPanel(1)});
