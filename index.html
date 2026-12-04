@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="2027-es adózási kalkulátor: ÚJ KATA, átalányadó, vállalkozói SZJA és KIVA-s Kft. összehasonlítása.">
+  <meta name="description" content="2027-es adózási kalkulátor: ÚJ KATA, átalányadó, vállalkozói SZJA, TAO-s és KIVA-s Kft. összehasonlítása.">
   <title>Adókalkulátor 2027 | Rugalmas Könyvelés</title>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -12,8 +12,8 @@
   <header class="hero">
     <span class="eyebrow">Rugalmas Könyvelés és Tanácsadás</span>
     <h1>Melyik adózási forma éri meg neked 2027-ben?</h1>
-    <p>KATA, átalányadó, vállalkozói SZJA vagy KIVA-s Kft.? Néhány adat alapján összehasonlítjuk a várható éves közterheket.</p>
-    <div class="notice">A kalkulátor tájékoztató jellegű. Az ÚJ KATA 2027 jelenleg tervezeti szabályokon alapul, ezért a végleges törvény megjelenésekor a paramétereket frissíteni kell.</div>
+    <p>KATA, átalányadó, vállalkozói SZJA, TAO-s vagy KIVA-s Kft.? Néhány adat alapján összehasonlítjuk a várható éves közterheket.</p>
+    <div class="notice">A kalkulátor tájékoztató jellegű. A 2027-es szabályok szerinti, teljes éves működést feltételező becslés. Az egyedi jogosultságokat és kedvezményeket külön ellenőrizni kell.</div>
   </header>
 
   <section class="calculator" aria-label="Adókalkulátor">
@@ -85,11 +85,11 @@
         <label class="field">
           <span>Átalányadó költséghányada</span>
           <select id="expenseRatio">
-            <option value="0.50">50% – általános (2027)</option>
+            <option value="0.45">45% – általános (2027)</option>
             <option value="0.80">80% – jogosító tevékenység</option>
-            <option value="0.90">90% – kizárólag kiskereskedelem / jogosító tevékenység</option>
+            <option value="0.90">90% – kizárólag jogosító kiskereskedelem</option>
           </select>
-          <small>Ha nem tudod biztosan, hagyd 50%-on. A tevékenységi jogosultságot könyvelővel érdemes ellenőrizni.</small>
+          <small>Ha nem tudod biztosan, hagyd 45%-on. A tevékenységi jogosultságot könyvelővel érdemes ellenőrizni.</small>
         </label>
 
         <label class="field"><span>Becsült tényleges vállalkozási költséged évente</span><div class="money-wrap"><input id="realCosts" inputmode="numeric" value="2 500 000"><b>Ft</b></div></label>
@@ -100,6 +100,9 @@
           <label><input type="radio" name="rental" value="no" checked> Nem</label>
         </fieldset>
 
+        <label class="field"><span><input type="checkbox" id="qualified"> A főtevékenység legalább középfokú végzettséget vagy szakképzettséget igényel</span></label>
+        <label class="field"><span><input type="checkbox" id="oldKata"> 2026. december 31-én a régi KATA szerint adózom és jogosult vagyok a folytatására</span></label>
+        <label class="field"><span>Egyéb, osztalék szocho-felső határába beszámító éves jövedelem</span><div class="money-wrap"><input id="otherCapIncome" inputmode="numeric" value="0"><b>Ft</b></div></label>
         <div class="kft-card">
           <label class="toggle"><input type="checkbox" id="considerKft" checked><span>Megfontolnád Kft. működtetését is, ha kedvezőbb lenne?</span></label>
           <div id="kftOptions">
@@ -115,7 +118,7 @@
               <div class="advanced-grid">
                 <label class="field"><span>Éves bruttó tagi / ügyvezetői díjazás</span><div class="money-wrap"><input id="ownerSalary" inputmode="numeric" value="0"><b>Ft</b></div><small>0 esetén a kalkulátor a jogállás alapján becsült minimumot használja.</small></label>
                 <label class="field"><span>HIPA-kulcs</span><select id="hipaRate"><option value="0.02" selected>2,0%</option><option value="0.018">1,8%</option><option value="0.015">1,5%</option><option value="0.01">1,0%</option><option value="0">0%</option></select></label>
-                <label class="field"><span>2027 havi minimálbér – tervezési paraméter</span><div class="money-wrap"><input id="minWage" inputmode="numeric" value="374 600"><b>Ft</b></div></label>
+                <label class="field"><span>2027 havi minimálbér</span><div class="money-wrap"><input id="minWage" inputmode="numeric" value="347 000" readonly><b>Ft</b></div></label>
               </div>
             </details>
           </div>
@@ -138,7 +141,7 @@
         <div id="reasoning" class="reasoning"></div>
         <div id="kftDetail" class="kft-detail"></div>
 
-        <div class="notice compact">A számítás nem kezeli az összes egyedi kedvezményt, családi adó- és járulékkedvezményt, szünetelést, évközi kezdést, speciális HIPA-korrekciókat és valamennyi KIVA-adóalap módosító tételt. Döntés előtt egyedi ellenőrzés szükséges.</div>
+        <div class="notice compact">A számítás nem kezeli a bérjövedelem adójóváírását, a HIPA általános adóalapjának levonható tételeit, az összes egyedi kedvezményt, családi adó- és járulékkedvezményt, szünetelést, évközi kezdést, speciális HIPA-korrekciókat és valamennyi KIVA-adóalap módosító tételt. Döntés előtt egyedi ellenőrzés szükséges.</div>
 
         <div class="cta">
           <div><span class="eyebrow">Személyes ellenőrzés</span><h3>Szeretnéd biztosan tudni, hogy neked melyik a legjobb?</h3><p>A kalkulátor jó előszűrő, de a végleges választást érdemes a konkrét tevékenységgel és szerződésekkel együtt átnézni.</p></div>
@@ -154,12 +157,12 @@
     <h3>Számítási alapok és források</h3>
     <p>A paraméterek külön, a JavaScript elején találhatók, így jogszabályváltozáskor gyorsan frissíthetők.</p>
     <ul>
-      <li><a href="https://kormany.hu/dokumentumtar/tarsadalmi-egyeztetes-a-kisadozo-egyeni-vallalkozok-teteles-adojarol-szolo-torvenyjavaslatrol" target="_blank" rel="noopener">ÚJ KATA 2027 – társadalmi egyeztetés</a></li>
+      <li><a href="https://njt.jog.gov.hu/jogszabaly/2026-76-00-00" target="_blank" rel="noopener">ÚJ KATA – 2026. évi LXXVI. törvény</a></li>
       <li><a href="https://nav.gov.hu/ado/szja/Kedvezo_valtozasok_az_atalanyadozasban" target="_blank" rel="noopener">NAV – átalányadózás 2026–2027 változásai</a></li>
       <li><a href="https://nav.gov.hu/ado/kiva" target="_blank" rel="noopener">NAV – KIVA</a></li>
     </ul>
   </section>
 </main>
-<script src="app.js?v=20261007-1905"></script>
+<script src="app.js?v=20261204-1"></script>
 <script src="tracking.js?v=20261007-1905"></script></body>
 </html>
