@@ -51,7 +51,7 @@ function hipaSimple(revenue,rate,retail=false){const b=hipaSimpleBase(revenue,re
 function ordinaryHipa(a){return Math.max(0,a.revenue-Math.min(a.revenue,a.hipaDeductible))*a.hipaRate}
 function evHipa(a,retail=false){return Math.min(ordinaryHipa(a),hipaSimple(a.revenue,a.hipaRate,retail)??Infinity)}
 function lowerBound(a){return a.status==='main'?(a.qualified?396000:347000)*12:0}
-function dividendSzocho(a,d,salary){return Math.min(d,Math.max(0,a.minWage*24-salary-a.otherCapIncome))*.13}
+function dividendSzocho(a,d,salary){return Math.min(d,Math.max(0,a.minWage*24-salary-Math.max(a.otherCapIncome,a.otherWage)))*.13}
 function flatTax(a){
  const income=a.revenue*(1-a.expenseRatio),taxFree=a.minWage*6,taxable=Math.max(0,income-taxFree);
  const limit=a.minWage*12*(a.retail&&a.expenseRatio===.90?50:10);
@@ -89,7 +89,7 @@ function entrepreneurTax(a){
 function salaryInfo(a){
  const salary=Math.max(a.ownerSalary,lowerBound(a)),cap=a.minWage*12;
  const creditFor=b=>Math.max(0,.06*Math.min(b,2*cap-b));
- const credit=a.wageCredit?Math.max(0,creditFor(salary+a.otherWage)-creditFor(a.otherWage)):0;
+ const credit=a.wageCredit?creditFor(salary+a.otherWage)-creditFor(a.otherWage):0;
  return {salary,credit,salaryEmployeeTax:salary*.15-credit+(a.status==='retired'?0:salary*.185)};
 }
 function taoTax(a){
@@ -117,11 +117,12 @@ function getData(){
  const payerRevenue=Math.min(val('#payerRevenue'),revenue);
  const privateRevenue=Math.max(0,revenue-payerRevenue);
  const largestPayer=Math.min(val('#largestPayer'),payerRevenue);
- return {revenue,privateRevenue,payerRevenue,largestPayer,status:radio('status'),formerEmployer:radio('formerEmployer'),rental:radio('rental'),expenseRatio:+$('#expenseRatio').value,realCosts:val('#realCosts'),considerKft:$('#considerKft').checked,profitPolicy:+$('#profitPolicy').value,ownerSalary:val('#ownerSalary'),minWage:347000,hipaRate:+$('#hipaRate').value,oldKata:$('#oldKata').checked,otherCapIncome:val('#otherCapIncome'),qualified:$('#qualified').checked,retail:$('#retail').checked,taxi:$('#taxi').checked,kataBlocked:$('#kataBlocked').checked,hipaDeductible:val('#hipaDeductible'),wageCredit:$('#wageCredit').checked,otherWage:val('#otherWage'),kivaEligible:$('#kivaEligible').checked}
+ return {revenue,privateRevenue,payerRevenue,largestPayer,status:radio('status'),formerEmployer:radio('formerEmployer'),rental:radio('rental'),expenseRatio:+$('#expenseRatio').value,realCosts:val('#realCosts'),considerKft:$('#considerKft').checked,profitPolicy:+$('#profitPolicy').value,ownerSalary:val('#ownerSalary'),minWage:347000,hipaRate:+$('#hipaRate').value,oldKata:$('#oldKata').checked,otherCapIncome:val('#otherCapIncome'),qualified:$('#qualified').checked,retail:$('#retail').checked,taxi:$('#taxi').checked,kataBlocked:$('#kataBlocked').checked,hipaDeductible:Math.min(val('#hipaDeductible'),val('#realCosts')),wageCredit:$('#wageCredit').checked,otherWage:val('#otherWage'),kivaEligible:$('#kivaEligible').checked}
 }
 function labelDifference(d){if(d<=150000)return ['Közel azonos','mid'];if(d<=500000)return ['Mérlegelendő','mid'];return ['Drágább','bad']}
 function calculate(){
  const a=getData();
+ if(a.revenue>250000000){showPanel(1);alert('A kalkulátor legfeljebb 250 millió Ft éves bevételű kisvállalkozások egyszerűsített összehasonlítására készült.');return}
  if(!a.revenue){showPanel(1);$('#revenue').focus();return}
  const items=[kataTax(a),oldKataTax(a),flatTax(a),entrepreneurTax(a),taoTax(a),kivaTax(a)].filter(x=>!x.hidden);
  const eligible=items.filter(x=>x.eligible&&Number.isFinite(x.total));
@@ -142,7 +143,7 @@ function calculate(){
  if(a.realCosts>a.revenue)reasons.push('A költségek meghaladják a bevételt; finanszírozási igény lehet.');
  if(a.status==='side'&&!a.otherCapIncome)reasons.push('Más munkaviszonyból származó jövedelem nélkül az osztalék szochója túlbecsülhető.');
  $('#reasoning').innerHTML='<h3>Miért ezt látod?</h3><ul>'+reasons.map(r=>'<li>'+r+'</li>').join('')+'</ul>';
- $('#kftDetail').innerHTML=items.filter(x=>x.eligible&&x.name.endsWith('Kft.')).map(x=>'<h3>'+x.name+' – tulajdonosi nézőpont</h3><p>Nettó tulajdonosi jövedelem: <b>'+fmt(x.ownerNet)+'</b>; cégben maradó eredmény: <b>'+fmt(x.retained)+'</b>; együtt: <b>'+fmt(x.totalValue)+'</b>.</p><p>HIPA: '+x.hipaMethod+'; bér adójóváírás: '+fmt(x.parts.credit)+'.</p>').join('');
+ $('#kftDetail').innerHTML=items.filter(x=>x.eligible&&x.name.endsWith('Kft.')).map(x=>'<h3>'+x.name+' – tulajdonosi nézőpont</h3><p>Nettó tulajdonosi jövedelem: <b>'+fmt(x.ownerNet)+'</b>; cégben maradó eredmény: <b>'+fmt(x.retained)+'</b>; együtt: <b>'+fmt(x.totalValue)+'</b>.</p><p>HIPA: '+x.hipaMethod+'; bér adójóváírás változása: '+fmt(x.parts.credit)+'.</p>').join('');
  showPanel(4)
 }
 $('#calculate').addEventListener('click',calculate);$('#restart').addEventListener('click',()=>{showPanel(1)});
